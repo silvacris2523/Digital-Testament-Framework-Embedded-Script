@@ -1,67 +1,111 @@
 ## Safe Memcpy that Handles Overlapped Src & Dest (Memmove)
-#### Usage
+#### ***Usage***
 ```
 make
-./memcpy
+./atoi
 ```
 
-#### Code
-###### memcpy.h
-```c
-#define CPY_DIR_LOWER_TO_HIGHER 0
-#define CPY_DIR_HIGHER_TO_LOWER 1
-```
+#### ***Notes***
 
-###### memcpy.c
+This function is actually not easy as it seems. We need to consider the following:
+
+1) When base is 10 and val is negative, need to include the negative sign '-'.
+2) String order is reverse with digit order.
+3) Remember to NULL terminate the string.
+4) Handle val = 0 case.
+5) When base is 16, handle special letter ABCDEF.
+6) Remember to take abs(value) before modulation, other wise it will give a negative remainder.
+
+#### ***Improvements***
+
+The implementation below can be improved in the following ways:
+
+1) Handle INT_MIN, currently it is unable to handle it.
+2) Implementation below will seg fault if buffer does not have enough space to hold all digits. Maybe we could pass buffer length argument to the function.
+
+#### ***Code***
+###### itoa.c
 ```c
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <limits.h>
 
-#include "memcpy.h"
-
-void myMemcpy(void *dest, void *src, size_t n){
-    uint32_t cpyDir = CPY_DIR_LOWER_TO_HIGHER;
-    char *pDest = (char *) dest;
-    char *pSrc = (char *) src;
-
-    if(pDest <= (pSrc + n) && (pSrc + n) <= (pDest + n) ) {
-        cpyDir = CPY_DIR_HIGHER_TO_LOWER;
-    }
-
-    if(cpyDir == CPY_DIR_LOWER_TO_HIGHER) {
-        for(int i = 0; i < n; i++) {
-            *pDest++ = *pSrc++;
-        }
-
-        printf("copied from lower to higher\n");
-    }
-    else
+// inline function to swap two numbers
+inline static void my_swap(char *x, char *y) {
+    char t = *x; *x = *y; *y = t;
+}
+ 
+// function to reverse buffer[i..j]
+char* reverse(char *buffer, int i, int j)
+{
+    while (i < j)
+        my_swap(&buffer[i++], &buffer[j--]);
+ 
+    return buffer;
+}
+ 
+// Iterative function to implement itoa() function in C
+char* itoa(int value, char* buffer, int base)
+{
+    // invalid input
+    if (base < 2 || base > 32)
+        return buffer;
+ 
+    // consider absolute value of number
+    int n = abs(value);
+ 
+    int i = 0;
+    while (n)
     {
-        for(int i = n - 1; i >= 0; i--) {
-            *(pDest + i) = *(pSrc + i);
-        }
-        printf("copied from higher to lower\n");
+        int r = n % base;
+ 
+        if (r >= 10) 
+            buffer[i++] = 'A' + (r - 10);
+        else
+            buffer[i++] = '0' + r;
+ 
+        n = n / base;
     }
+ 
+    // if number is 0
+    if (i == 0)
+        buffer[i++] = '0';
+ 
+    // If base is 10 and value is negative, the resulting string 
+    // is preceded with a minus sign (-)
+    // With any other base, value is always considered unsigned
+    if (value < 0 && base == 10)
+        buffer[i++] = '-';
+ 
+    buffer[i] = '\0'; // null terminate string
+ 
+    // reverse the string and return it
+    return reverse(buffer, 0, i - 1);
 }
 
 int main(int argc, char **argv) {
-    char csrc[] = "iLoveEmbedded"; 
-    char cdest[100]; 
-    myMemcpy(cdest, csrc, strlen(csrc)+1); 
-    printf("[1]Copied string is %s\n\n", cdest); 
+    int i;
+    char buffer[64];
+    int buf_s = 64;
 
-    char csrc2[] = "iLoveEmbedded    "; 
-    myMemcpy(csrc2 + 3, csrc2, strlen(csrc2)+1); 
-    printf("[2]Copied string is %s\n\n", csrc2 + 3); 
+    int test_base10[6] = {0, -10, 12345, -12345, -32768, INT_MAX};
+    memset(buffer, 0, buf_s);
+    for (i=0; i<6; i++) 
+        printf("%s ", itoa(test_base10[i], buffer, 10));
+    printf("\n==============\n");  
     
-    int isrc[] = {10, 20, 30, 40, 50}; 
-    int n = sizeof(isrc)/sizeof(isrc[0]); 
-    int idest[n], i; 
-    myMemcpy(idest, isrc,  sizeof(isrc)); 
-    printf("[3]Copied array is \n"); 
-    for (i=0; i<n; i++) 
-        printf("%d ", idest[i]); 
+    int test_base2[6] = {0, -16, 12345, -12345, -32768, INT_MAX};
+    memset(buffer, 0, buf_s);
+    for (i=0; i<6; i++) 
+        printf("%s ", itoa(test_base2[i], buffer, 2));
+    printf("\n==============\n"); 
+
+    int test_base16[6] = {0, -10, 0x1234abcd, -12345, -32768, INT_MAX};
+    memset(buffer, 0, buf_s);
+    for (i=0; i<6; i++)
+        printf("%s ", itoa(test_base16[i], buffer, 16)); 
+    printf("\n==============\n");  
     return 0; 
 }
 ```
